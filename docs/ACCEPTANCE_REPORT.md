@@ -14,12 +14,14 @@ machine, which has no shell, no Rust toolchain and no Docker.
 
 | Check | Command | Result |
 |---|---|---|
-| Formatting | `cargo fmt --all -- --check` | see section 6 |
-| Lints | `cargo clippy --all-targets --all-features -- -D warnings` | see section 6 |
-| Unit, integration, security, contract and MCP tests | `cargo test --all-targets --all-features` | see section 6 |
-| Shell scripts parse | `bash -n scripts/*.sh` | see section 6 |
-| Image build | `docker build -t aigameria-infra:ci .` | see section 6 |
-| Container runtime | `docker run` with a generated vault key, then `/ready`, `/health` and the binary's own `healthcheck` | see section 6 |
+| Formatting | `cargo fmt --all -- --check` | passed |
+| Lints | `cargo clippy --locked --all-targets --all-features -- -D warnings` | passed, no warnings |
+| Unit, integration, security, contract and MCP tests | `cargo test --locked --all-targets --all-features` | passed, 55 tests (31 + 8 + 1 + 4 + 11) |
+| Shell scripts parse | `bash -n scripts/*.sh` | passed |
+| Image build | `docker build -t aigameria-infra:ci .` | passed, release build in 2m 05s |
+| Container runtime | `docker run` with a generated vault key, then `/ready`, `/health` and the binary's own `healthcheck` | passed, `{"status":"ready"}`, `{"status":"ok"}`, readiness probe exit 0 |
+
+Logs: section 6.
 
 Deployment to a production host, TLS termination, real AI provider calls, real email sending and a
 real browser runner are **not** part of CI: they need credentials and infrastructure that only the
@@ -122,5 +124,101 @@ means the dependency resolution is reviewed and reproducible rather than re-reso
 
 ## 6. CI evidence
 
-Filled in from the final green run of `.github/workflows/ci.yml`; see the run link and the excerpts
-below.
+Run: <https://github.com/elahekhademi75/aigameria-infrastructure-engine/actions/runs/48589542706>
+on commit `7042700`, `ubuntu-latest`, Rust stable 1.100.1.
+
+### 6.1 Job `fmt, clippy, tests` — passed in 1m 4s
+
+`cargo fmt --all -- --check` passed with no output (a formatted tree). `cargo clippy`:
+
+```
+Run cargo clippy --locked --all-targets --all-features -- -D warnings
+    Checking aigameria-infrastructure-engine v0.1.0 (...)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.78s
+```
+
+No warnings: `-D warnings` would have failed the step. `cargo test --locked --all-targets
+--all-features` (55 tests, 0 failed):
+
+```
+running 31 tests            (unit tests, src/lib.rs)
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.65s
+
+running 8 tests             (tests/api_integration.rs)
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.70s
+
+running 1 test              (tests/contract.rs)
+test openapi_lists_exactly_the_served_operations ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+running 4 tests             (tests/mcp.rs)
+test mcp_handshake_and_tool_schemas ... ok
+test mcp_only_sees_its_own_organization ... ok
+test mcp_tools_execute_end_to_end ... ok
+test mcp_requires_an_agent_token ... ok
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.00s
+
+running 11 tests            (tests/security.rs)
+test key_rotation_reencrypts_credentials_under_the_new_key ... ok
+test aigameria_events_are_signed_fresh_idempotent_and_tenant_mapped ... ok
+test oauth_callback_rejects_unknown_or_missing_state ... ok
+test logout_revokes_the_session ... ok
+test oversized_requests_are_refused ... ok
+test revoked_credentials_cannot_back_new_tasks ... ok
+test browser_runs_need_configuration_policy_and_approval ... ok
+test members_cannot_manage_credentials_tokens_or_subscriptions ... ok
+test secrets_never_appear_in_api_responses ... ok
+test sql_metacharacters_are_stored_as_plain_text ... ok
+test tenants_cannot_reach_each_others_resources ... ok
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.53s
+```
+
+The last step, `for f in scripts/*.sh; do bash -n "$f"; done`, passed.
+
+### 6.2 Job `docker build and smoke test` — passed in 2m 37s
+
+Image build (`docker build`, release profile, `--locked`):
+
+```
+#13 121.2    Compiling aigameria-infrastructure-engine v0.1.0 (/src)
+#13 134.4     Finished `release` profile [optimized] target(s) in 2m 05s
+#14 [runtime 3/3] COPY --from=build /src/target/release/aigameria-infra /usr/local/bin/aigameria-infra
+#15 naming to docker.io/library/aigameria-infra:ci done
+```
+
+Container started with a freshly generated vault key and a SQLite database on `/tmp`, then the
+smoke test:
+
+```
+{"status":"ready"}
+{"status":"ok"}
+# docker exec infra /usr/local/bin/aigameria-infra healthcheck   (exit code 0)
+
+# docker logs infra
+2026-12-10T16:15:00.573930Z  INFO aigameria_infra: listening addr=0.0.0.0:8080
+2026-12-10T16:15:00.573928Z  INFO infra_engine::worker: worker started owner=worker-2ec7bdf1-...
+```
+
+This shows the binary starts, applies the embedded migrations, serves `/ready` and `/health`, runs
+its own health command as a non-root user, and starts the background worker.
+
+### 6.3 Runs before this one, and what they found
+
+The first attempts failed, and each failure was a real defect that CI found and that was then fixed:
+
+| Run | Failed step | Cause | Fix |
+|---|---|---|---|
+| `e5cefdd` | resolve dependencies | `reqwest` 0.12 has no `form` feature | feature removed (`d8ddb97`) |
+| `d8ddb97` | `cargo fmt --check` | sources not in rustfmt's exact style | rustfmt applied by a one-off workflow and committed (`a215d3a`); that workflow was then deleted |
+| `5e08d97` | `cargo clippy` | three unused imports (`DatabaseError` twice, `base64::Engine` in a test module) | imports removed (`49f7b33`) |
+| `49f7b33` | all passed | — | confirmed the tree without the lock file |
+| `7042700` | all passed | — | this report's reference run, with `Cargo.lock` committed and `--locked` |
+
+The Node.js 20 deprecation warnings in the earlier logs came from `actions/upload-artifact@v4` and
+`actions/checkout@v4`; checkout was moved to `v5` and the artifact upload was removed with the
+lockfile workflow.
+
+This report is committed after the run above. The commit that adds it changes documentation only, so
+the code it describes is exactly the code that run verified.
+
+
