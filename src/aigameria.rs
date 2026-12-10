@@ -13,7 +13,6 @@ use hmac::{Hmac, Mac};
 use serde::Deserialize;
 use serde_json::Value;
 use sha2::Sha256;
-use sqlx::error::DatabaseError as _;
 
 use crate::{
     db::now,

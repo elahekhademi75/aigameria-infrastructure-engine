@@ -170,7 +170,6 @@ pub fn parse_vault_keys(raw: &str) -> Result<Vec<(String, [u8; 32])>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use base64::Engine as _;
 
     #[test]
     fn parses_two_keys() {

@@ -8,7 +8,7 @@ use axum::http::{header::AUTHORIZATION, HeaderMap};
 use base64::Engine as _;
 use rand::RngCore;
 use sha2::{Digest, Sha256};
-use sqlx::{error::DatabaseError as _, SqlitePool};
+use sqlx::SqlitePool;
 
 use crate::{
     db::{audit, new_id, now},
