@@ -1,0 +1,75 @@
+[
+  {
+    "name": "list_providers",
+    "description": "List the AI providers this server supports and the authentication each one accepts.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_credentials",
+    "description": "List this organization's stored credentials as metadata only. Secret values are never returned.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "enqueue_task",
+    "description": "Queue a task for this organization. Tasks of kind email.send, browser.run, account.provision and subscription.change wait for a human administrator to approve them before they run. The approval is not available to agents.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["ai.complete", "email.send", "browser.run", "account.provision", "subscription.change"]
+        },
+        "input": {
+          "type": "object",
+          "description": "Kind-specific input. ai.complete takes credential_id, model and prompt (and optional max_tokens). email.send takes to, subject and text_body. browser.run takes actions (navigate or read_text). subscription.change takes subscription_id and action 'cancel'."
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Repeating a request with the same key returns the original task."
+        }
+      },
+      "required": ["kind", "input"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "get_task",
+    "description": "Get one task by id, with its status, attempts, last error and result.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "task_id": { "type": "string", "minLength": 36, "maxLength": 36 }
+      },
+      "required": ["task_id"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_tasks",
+    "description": "List the most recent tasks for this organization, newest first.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_subscriptions",
+    "description": "List this organization's subscription records.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  }
+]

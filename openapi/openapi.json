@@ -1,0 +1,399 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "AIGAMERIA Infrastructure Engine API",
+    "version": "0.1.0",
+    "description": "Multi-tenant REST API. Humans sign in with POST /v1/auth/login and receive a bearer token. Agents (for example Hermes through the MCP Gateway) use an agent token that an organization admin issues for one organization. Responses never contain secret values. Sensitive tasks (email.send, browser.run, account.provision, subscription.change) wait for approval by a different human admin."
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer" }
+    },
+    "parameters": {
+      "OrgId": { "name": "org_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "TaskId": { "name": "task_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "CredentialId": { "name": "credential_id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+      "Provider": { "name": "provider", "in": "path", "required": true, "schema": { "type": "string", "enum": ["openai", "anthropic"] } }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Liveness",
+        "responses": { "200": { "description": "The process is running" } }
+      }
+    },
+    "/ready": {
+      "get": {
+        "summary": "Readiness, including database reachability",
+        "responses": {
+          "200": { "description": "Ready" },
+          "503": { "description": "Database unavailable" }
+        }
+      }
+    },
+    "/v1/auth/register": {
+      "post": {
+        "summary": "Create a user account",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object",
+            "required": ["email", "password", "display_name"],
+            "properties": {
+              "email": { "type": "string", "format": "email" },
+              "password": { "type": "string", "minLength": 12, "maxLength": 1024 },
+              "display_name": { "type": "string", "minLength": 1, "maxLength": 100 }
+            }
+          } } }
+        },
+        "responses": {
+          "201": { "description": "Created; returns user_id" },
+          "400": { "description": "Invalid input" },
+          "409": { "description": "Email already registered" }
+        }
+      }
+    },
+    "/v1/auth/login": {
+      "post": {
+        "summary": "Start a human session (24 hours)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object",
+            "required": ["email", "password"],
+            "properties": { "email": { "type": "string" }, "password": { "type": "string" } }
+          } } }
+        },
+        "responses": {
+          "200": { "description": "Returns token, token_type and expires_at" },
+          "401": { "description": "Wrong email or password (the same response for both)" }
+        }
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "summary": "Revoke the current session",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "204": { "description": "Revoked" },
+          "401": { "description": "No valid session" }
+        }
+      }
+    },
+    "/v1/orgs": {
+      "get": {
+        "summary": "List the organizations the caller belongs to",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Array of { id, name, role }" },
+          "401": { "description": "No valid session" }
+        }
+      },
+      "post": {
+        "summary": "Create an organization; the caller becomes its owner (humans only)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object", "required": ["name"],
+            "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 100 } }
+          } } }
+        },
+        "responses": {
+          "201": { "description": "Created" },
+          "401": { "description": "No valid session" },
+          "403": { "description": "Agent tokens cannot create organizations" }
+        }
+      }
+    },
+    "/v1/orgs/{org_id}/members": {
+      "post": {
+        "summary": "Add or change a member's role (admins; only owners grant owner)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/OrgId" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object", "required": ["email", "role"],
+            "properties": {
+              "email": { "type": "string" },
+              "role": { "type": "string", "enum": ["member", "admin", "owner"] }
+            }
+          } } }
+        },
+        "responses": {
+          "204": { "description": "Done" },
+          "403": { "description": "Not permitted for this role" },
+          "404": { "description": "Organization not visible, or user not registered" }
+        }
+      }
+    },
+    "/v1/orgs/{org_id}/credentials": {
+      "get": {
+        "summary": "List credential metadata (never secret values)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/OrgId" }],
+        "responses": {
+          "200": { "description": "Array of credential metadata" },
+          "404": { "description": "Organization not visible to the caller" }
+        }
+      },
+      "post": {
+        "summary": "Store an API key after the provider accepts it (admins)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/OrgId" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object", "required": ["provider", "label", "api_key"],
+            "properties": {
+              "provider": { "type": "string", "enum": ["openai", "anthropic"] },
+              "label": { "type": "string", "minLength": 1, "maxLength": 100 },
+              "api_key": { "type": "string", "writeOnly": true, "minLength": 1, "maxLength": 4096 }
+            }
+          } } }
+        },
+        "responses": {
+          "201": { "description": "Stored; returns id" },
+          "400": { "description": "The provider rejected the key; nothing was stored" },
+          "403": { "description": "Members cannot store keys" },
+          "503": { "description": "Provider unreachable; nothing was stored" }
+        }
+      }
+    },
+    "/v1/orgs/{org_id}/credentials/{credential_id}": {
+      "delete": {
+        "summary": "Revoke a credential (admins)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/OrgId" },
+          { "$ref": "#/components/parameters/CredentialId" }
+        ],
+        "responses": {
+          "204": { "description": "Revoked" },
+          "404": { "description": "Not found in this organization" }
+        }
+      }
+    },
+    "/v1/orgs/{org_id}/oauth/{provider}/start": {
+      "post": {
+        "summary": "Start an OAuth authorization (admins); returns the URL a person must open",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/OrgId" },
+          { "$ref": "#/components/parameters/Provider" }
+        ],
+        "responses": {
+          "200": { "description": "Returns authorization_url (PKCE S256, single-use state)" },
+          "404": { "description": "Provider not configured" }
+        }
+      }
+    },
+    "/v1/oauth/callback": {
+      "get": {
+        "summary": "OAuth redirect target; exchanges the code and stores the token encrypted",
+        "parameters": [
+          { "name": "code", "in": "query", "schema": { "type": "string" } },
+          { "name": "state", "in": "query", "schema": { "type": "string" } },
+          { "name": "error", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Returns credential_id and status" },
+          "400": { "description": "Missing, unknown, reused or expired state" },
+          "403": { "description": "The user who started the flow is no longer an admin" }
+        }
+      }
+    },
+    "/v1/orgs/{org_id}/tasks": {
+      "get": {
+        "summary": "List recent tasks (newest first, up to 200)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/OrgId" }],
+        "responses": {
+          "200": { "description": "Array of tasks" },
+          "404": { "description": "Organization not visible to the caller" }
+        }
+      },
+      "post": {
+        "summary": "Queue a task. Sensitive kinds start as waiting_approval",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/OrgId" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object", "required": ["kind", "input"],
+            "properties": {
+              "kind": { "type": "string", "enum": ["ai.complete", "email.send", "browser.run", "account.provision", "subscription.change"] },
+              "input": { "type": "object" },
+              "idempotency_key": { "type": "string", "minLength": 1, "maxLength": 128 }
+            }
+          } } }
+        },
+        "responses": {
+          "201": { "description": "Created; returns id and status" },
+          "200": { "description": "Idempotency key already used; returns the original task" },
+          "400": { "description": "Invalid kind or input (input limit 64 KB)" },
+          "503": { "description": "The task kind is not configured on this server" }
+        }
+      }
+    },
+    "/v1/orgs/{org_id}/tasks/{task_id}": {
+      "get": {
+        "summary": "Get one task",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/OrgId" },
+          { "$ref": "#/components/parameters/TaskId" }
+        ],
+        "responses": {
+          "200": { "description": "Task with status, attempts, last_error and result" },
+          "404": { "description": "Not found in this organization" }
+        }
+      }
+    },
+    "/v1/orgs/{org_id}/tasks/{task_id}/approve": {
+      "post": {
+        "summary": "Approve a waiting task (admin other than the requester; humans only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/OrgId" },
+          { "$ref": "#/components/parameters/TaskId" }
+        ],
+        "responses": {
+          "204": { "description": "Approved and queued" },
+          "403": { "description": "Requester, non-admin or agent" },
+          "409": { "description": "Task is not waiting for approval" }
+        }
+      }
+    },
+    "/v1/orgs/{org_id}/tasks/{task_id}/reject": {
+      "post": {
+        "summary": "Reject a waiting task (admin other than the requester; humans only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/OrgId" },
+          { "$ref": "#/components/parameters/TaskId" }
+        ],
+        "responses": {
+          "204": { "description": "Rejected" },
+          "403": { "description": "Requester, non-admin or agent" },
+          "409": { "description": "Task is not waiting for approval" }
+        }
+      }
+    },
+    "/v1/orgs/{org_id}/agent-tokens": {
+      "post": {
+        "summary": "Issue an agent token bound to this organization (admins; humans only)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/OrgId" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object", "required": ["label", "days"],
+            "properties": {
+              "label": { "type": "string", "minLength": 1, "maxLength": 100 },
+              "days": { "type": "integer", "minimum": 1, "maximum": 30 }
+            }
+          } } }
+        },
+        "responses": {
+          "201": { "description": "Returns token (shown once), token_type and expires_at" },
+          "403": { "description": "Not permitted" }
+        }
+      }
+    },
+    "/v1/orgs/{org_id}/subscriptions": {
+      "get": {
+        "summary": "List subscription records",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/OrgId" }],
+        "responses": {
+          "200": { "description": "Array of subscriptions" },
+          "404": { "description": "Organization not visible to the caller" }
+        }
+      },
+      "post": {
+        "summary": "Record a subscription (admins). Records only; no payment is made",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/OrgId" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object", "required": ["provider", "plan", "monthly_cents"],
+            "properties": {
+              "provider": { "type": "string", "maxLength": 64 },
+              "plan": { "type": "string", "maxLength": 100 },
+              "monthly_cents": { "type": "integer", "minimum": 0 }
+            }
+          } } }
+        },
+        "responses": {
+          "201": { "description": "Created; returns id" },
+          "403": { "description": "Not permitted" }
+        }
+      }
+    },
+    "/v1/orgs/{org_id}/aigameria-link": {
+      "post": {
+        "summary": "Link this organization to one AIGAMERIA Backend v2 tenant (owners)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/OrgId" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object", "required": ["external_tenant_id"],
+            "properties": { "external_tenant_id": { "type": "string", "maxLength": 128 } }
+          } } }
+        },
+        "responses": {
+          "204": { "description": "Linked" },
+          "403": { "description": "Owners only" },
+          "409": { "description": "Organization or tenant already linked" }
+        }
+      }
+    },
+    "/v1/integrations/aigameria/events": {
+      "post": {
+        "summary": "Signed event from AIGAMERIA Backend v2 (HMAC-SHA256 over timestamp.body)",
+        "parameters": [
+          { "name": "X-AIGAMERIA-Timestamp", "in": "header", "required": true, "schema": { "type": "string" } },
+          { "name": "X-AIGAMERIA-Signature", "in": "header", "required": true, "schema": { "type": "string", "example": "sha256=<hex>" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object", "required": ["event_id", "tenant_id", "kind", "input"],
+            "properties": {
+              "event_id": { "type": "string", "maxLength": 100 },
+              "tenant_id": { "type": "string" },
+              "kind": { "type": "string" },
+              "input": { "type": "object" }
+            }
+          } } }
+        },
+        "responses": {
+          "202": { "description": "Accepted; returns id, status and created (false on redelivery)" },
+          "401": { "description": "Bad signature or timestamp outside 300 seconds" },
+          "404": { "description": "Tenant is not linked" }
+        }
+      }
+    },
+    "/mcp": {
+      "post": {
+        "summary": "Model Context Protocol endpoint (JSON-RPC 2.0, Streamable HTTP). Agent tokens only",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "type": "object" } } }
+        },
+        "responses": {
+          "200": { "description": "JSON-RPC response" },
+          "202": { "description": "Notification accepted" },
+          "401": { "description": "No valid token" },
+          "403": { "description": "Human sessions cannot use MCP" }
+        }
+      }
+    }
+  }
+}

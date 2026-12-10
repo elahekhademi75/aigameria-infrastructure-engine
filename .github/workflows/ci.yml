@@ -1,0 +1,67 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: fmt, clippy, tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Resolve Cargo.lock when it is not committed yet
+        run: |
+          if [ ! -f Cargo.lock ]; then cargo generate-lockfile; fi
+      - name: Upload the resolved Cargo.lock
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cargo.lock
+          path: Cargo.lock
+      - name: cargo fmt --check
+        run: cargo fmt --all -- --check
+      - name: cargo clippy
+        run: cargo clippy --all-targets --all-features -- -D warnings
+      - name: cargo test
+        run: cargo test --all-targets --all-features
+      - name: Shell scripts parse
+        run: for f in scripts/*.sh; do bash -n "$f"; done
+
+  docker:
+    name: docker build and smoke test
+    needs: rust
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve Cargo.lock when it is not committed yet
+        run: |
+          if [ ! -f Cargo.lock ]; then cargo generate-lockfile; fi
+      - name: Build the image
+        run: docker build -t aigameria-infra:ci .
+      - name: Start the container
+        run: |
+          docker run -d --name infra -p 8080:8080 \
+            -e VAULT_ACTIVE_KEY_ID=k1 \
+            -e VAULT_KEYS="k1:$(openssl rand -base64 32)" \
+            -e DATABASE_URL=sqlite:/tmp/infra.db \
+            aigameria-infra:ci
+      - name: Readiness and liveness
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/ready; then echo; break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8080/health
+          echo
+          docker exec infra /usr/local/bin/aigameria-infra healthcheck
+      - name: Container logs
+        if: always()
+        run: docker logs infra

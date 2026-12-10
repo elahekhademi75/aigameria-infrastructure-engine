@@ -1,0 +1,45 @@
+name: aigameria-infra
+
+services:
+  infra:
+    build: .
+    image: aigameria-infra:${IMAGE_TAG:-local}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      BIND_ADDR: 0.0.0.0:8080
+      DATABASE_URL: sqlite:/data/infra.db
+      VAULT_KEYS_FILE: /run/secrets/vault_keys
+      AIGAMERIA_WEBHOOK_SECRET_FILE: /run/secrets/aigameria_webhook_secret
+      EMAIL_API_TOKEN_FILE: /run/secrets/email_api_token
+      BROWSER_RUNNER_TOKEN_FILE: /run/secrets/browser_runner_token
+    secrets:
+      - vault_keys
+      - aigameria_webhook_secret
+      - email_api_token
+      - browser_runner_token
+    ports:
+      # Loopback only. The host's reverse proxy (TLS) is the public entry point.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - infra-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  infra-data:
+
+secrets:
+  vault_keys:
+    file: ./secrets/vault_keys.txt
+  aigameria_webhook_secret:
+    file: ./secrets/aigameria_webhook_secret.txt
+  email_api_token:
+    file: ./secrets/email_api_token.txt
+  browser_runner_token:
+    file: ./secrets/browser_runner_token.txt
