@@ -18,20 +18,12 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - name: Resolve Cargo.lock when it is not committed yet
-        run: |
-          if [ ! -f Cargo.lock ]; then cargo generate-lockfile; fi
-      - name: Upload the resolved Cargo.lock
-        uses: actions/upload-artifact@v4
-        with:
-          name: Cargo.lock
-          path: Cargo.lock
       - name: cargo fmt --check
         run: cargo fmt --all -- --check
       - name: cargo clippy
-        run: cargo clippy --all-targets --all-features -- -D warnings
+        run: cargo clippy --locked --all-targets --all-features -- -D warnings
       - name: cargo test
-        run: cargo test --all-targets --all-features
+        run: cargo test --locked --all-targets --all-features
       - name: Shell scripts parse
         run: for f in scripts/*.sh; do bash -n "$f"; done
 
@@ -41,10 +33,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Resolve Cargo.lock when it is not committed yet
-        run: |
-          if [ ! -f Cargo.lock ]; then cargo generate-lockfile; fi
       - name: Build the image
         run: docker build -t aigameria-infra:ci .
       - name: Start the container

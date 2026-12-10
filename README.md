@@ -8,13 +8,11 @@ It is its own Git repository. It does not depend on, connect to or modify AIGAME
 Petros, the MCP Gateway or any other existing AIGAMERIA service. Integration with those systems is
 by HTTP at their edges, configured by the operator.
 
-> Honest status: the code in this repository has **not been compiled or run here**. All checks
-> (`cargo fmt --check`, `cargo clippy`, `cargo test`, the Docker build and a container smoke
-> test) run in GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)). What the CI
-> actually reported, including logs, is recorded in
-> [docs/ACCEPTANCE_REPORT.md](docs/ACCEPTANCE_REPORT.md). Read that file before trusting any
-> claim about behaviour. `Cargo.lock` is resolved by CI on the first run; download it from the
-> workflow artifacts and commit it (see the report for the exact reason).
+> Honest status: the code in this repository was written without a local compiler or shell. All
+> checks (`cargo fmt --check`, `cargo clippy`, `cargo test`, the Docker build and a container smoke
+> test) run in GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)). What those
+> runs reported, with the logs, is in [docs/ACCEPTANCE_REPORT.md](docs/ACCEPTANCE_REPORT.md). Read
+> that file before trusting any claim about behaviour.
 
 ## What it does
 
