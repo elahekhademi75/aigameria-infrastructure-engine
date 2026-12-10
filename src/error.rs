@@ -32,7 +32,11 @@ impl ApiError {
                 "forbidden",
                 "action not permitted".into(),
             ),
-            Self::NotFound => (StatusCode::NOT_FOUND, "not_found", "resource not found".into()),
+            Self::NotFound => (
+                StatusCode::NOT_FOUND,
+                "not_found",
+                "resource not found".into(),
+            ),
             Self::BadRequest(message) => (StatusCode::BAD_REQUEST, "bad_request", message.clone()),
             Self::Conflict(message) => (StatusCode::CONFLICT, "conflict", message.clone()),
             Self::Unavailable(message) => (
@@ -73,4 +77,3 @@ impl From<sqlx::Error> for ApiError {
 pub fn public_message(error: &ApiError) -> String {
     error.parts().2
 }
-

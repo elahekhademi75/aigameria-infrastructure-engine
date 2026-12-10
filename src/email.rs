@@ -37,12 +37,16 @@ fn text_field(input: &Value, name: &str, max_chars: usize) -> ApiResult<String> 
 pub fn validate_message(input: &Value) -> ApiResult<()> {
     let to = text_field(input, "to", 254)?;
     if to.contains(',') || to.contains(';') {
-        return Err(ApiError::BadRequest("input.to must be a single address".into()));
+        return Err(ApiError::BadRequest(
+            "input.to must be a single address".into(),
+        ));
     }
     normalize_email(&to)?;
     let subject = text_field(input, "subject", MAX_SUBJECT_CHARS)?;
     if subject.chars().any(char::is_control) {
-        return Err(ApiError::BadRequest("input.subject must be a single line".into()));
+        return Err(ApiError::BadRequest(
+            "input.subject must be a single line".into(),
+        ));
     }
     text_field(input, "text_body", MAX_BODY_CHARS)?;
     Ok(())

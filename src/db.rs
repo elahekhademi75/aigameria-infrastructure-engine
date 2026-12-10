@@ -63,7 +63,6 @@ pub async fn audit(
     Ok(())
 }
 
-
 /// Writes a consistent copy of the database to `path` (SQLite VACUUM INTO).
 pub async fn backup(pool: &SqlitePool, path: &str) -> Result<(), String> {
     if path.contains('\'') {

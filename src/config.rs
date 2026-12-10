@@ -141,7 +141,11 @@ fn with_default(name: &str, default: &str) -> Result<String, String> {
 /// Parses `id:base64key,id:base64key`. Each key must decode to exactly 32 bytes.
 pub fn parse_vault_keys(raw: &str) -> Result<Vec<(String, [u8; 32])>, String> {
     let mut keys: Vec<(String, [u8; 32])> = Vec::new();
-    for entry in raw.split(',').map(str::trim).filter(|entry| !entry.is_empty()) {
+    for entry in raw
+        .split(',')
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty())
+    {
         let (id, encoded) = entry
             .split_once(':')
             .ok_or("VAULT_KEYS entries must be id:base64key")?;
@@ -182,7 +186,10 @@ mod tests {
 
     #[test]
     fn rejects_short_key() {
-        let raw = format!("k1:{}", base64::engine::general_purpose::STANDARD.encode([1u8; 16]));
+        let raw = format!(
+            "k1:{}",
+            base64::engine::general_purpose::STANDARD.encode([1u8; 16])
+        );
         assert!(parse_vault_keys(&raw).is_err());
     }
 

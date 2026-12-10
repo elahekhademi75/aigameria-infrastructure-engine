@@ -67,7 +67,10 @@ fn tool_error(message: &str) -> Value {
 
 async fn call_tool(state: &AppState, principal: &Principal, params: &Value) -> Value {
     let name = params["name"].as_str().unwrap_or_default();
-    let arguments = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+    let arguments = params
+        .get("arguments")
+        .cloned()
+        .unwrap_or_else(|| json!({}));
     let Some(org_id) = principal.token_org_id.as_deref() else {
         return tool_error("token is not bound to an organization");
     };

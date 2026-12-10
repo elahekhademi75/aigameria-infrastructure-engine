@@ -122,7 +122,12 @@ fn str_field(input: &Value, name: &str) -> ApiResult<String> {
 }
 
 /// Per-kind input checks. Runs at enqueue time so bad requests fail fast, not in the worker.
-async fn validate_input(state: &AppState, org_id: &str, kind: &str, input: &Value) -> ApiResult<()> {
+async fn validate_input(
+    state: &AppState,
+    org_id: &str,
+    kind: &str,
+    input: &Value,
+) -> ApiResult<()> {
     match kind {
         "ai.complete" => {
             let credential_id = str_field(input, "credential_id")?;
@@ -133,7 +138,9 @@ async fn validate_input(state: &AppState, org_id: &str, kind: &str, input: &Valu
                     .chars()
                     .all(|c| c.is_ascii_alphanumeric() || "-._:/".contains(c));
             if !model_ok {
-                return Err(ApiError::BadRequest("input.model is not a valid model id".into()));
+                return Err(ApiError::BadRequest(
+                    "input.model is not a valid model id".into(),
+                ));
             }
             let prompt = str_field(input, "prompt")?;
             if prompt.chars().count() > providers::MAX_PROMPT_CHARS {
@@ -185,7 +192,9 @@ pub async fn enqueue(
     }
     if let Some(key) = &idempotency_key {
         if key.is_empty() || key.chars().count() > MAX_IDEMPOTENCY_KEY_CHARS {
-            return Err(ApiError::BadRequest("idempotency_key must be 1-128 characters".into()));
+            return Err(ApiError::BadRequest(
+                "idempotency_key must be 1-128 characters".into(),
+            ));
         }
     }
     let input_json = serde_json::to_string(&input)
@@ -251,7 +260,12 @@ pub async fn enqueue(
 
 /// Approves or rejects a task that is waiting for approval. Humans with admin rights only,
 /// and never the user who requested the task.
-pub async fn decide(state: &AppState, actor: &Actor, task_id: &str, approve: bool) -> ApiResult<()> {
+pub async fn decide(
+    state: &AppState,
+    actor: &Actor,
+    task_id: &str,
+    approve: bool,
+) -> ApiResult<()> {
     if !actor.can_manage() {
         return Err(ApiError::Forbidden);
     }
@@ -290,9 +304,15 @@ pub async fn decide(state: &AppState, actor: &Actor, task_id: &str, approve: boo
         .await?
     };
     if result.rows_affected() == 0 {
-        return Err(ApiError::Conflict("task is not waiting for approval".into()));
+        return Err(ApiError::Conflict(
+            "task is not waiting for approval".into(),
+        ));
     }
-    let action = if approve { "task.approve" } else { "task.reject" };
+    let action = if approve {
+        "task.approve"
+    } else {
+        "task.reject"
+    };
     audit(
         &state.pool,
         Some(actor.org_id.as_str()),
@@ -384,7 +404,12 @@ pub enum Outcome {
 }
 
 /// Records the outcome, only if this worker still holds the lease.
-pub async fn finish(pool: &SqlitePool, task: &Claimed, owner: &str, outcome: Outcome) -> ApiResult<()> {
+pub async fn finish(
+    pool: &SqlitePool,
+    task: &Claimed,
+    owner: &str,
+    outcome: Outcome,
+) -> ApiResult<()> {
     let now = now();
     let (status, result, error, next_run_at) = match outcome {
         Outcome::Succeeded(value) => ("succeeded", Some(value.to_string()), None, now),

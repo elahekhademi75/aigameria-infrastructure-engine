@@ -21,17 +21,31 @@ async fn tenants_cannot_reach_each_others_resources() {
     let credential = app
         .store_credential(&org, "alice@acme.test", "sk-alice-0123456789")
         .await;
-    let task = app.enqueue(&alice, &org, mail_task("ops@example.com")).await;
+    let task = app
+        .enqueue(&alice, &org, mail_task("ops@example.com"))
+        .await;
 
     let cases: Vec<(&str, String, Option<serde_json::Value>)> = vec![
         ("GET", format!("/v1/orgs/{org}/credentials"), None),
-        ("DELETE", format!("/v1/orgs/{org}/credentials/{credential}"), None),
+        (
+            "DELETE",
+            format!("/v1/orgs/{org}/credentials/{credential}"),
+            None,
+        ),
         ("GET", format!("/v1/orgs/{org}/tasks/{task}"), None),
         ("POST", format!("/v1/orgs/{org}/tasks/{task}/approve"), None),
         ("POST", format!("/v1/orgs/{org}/tasks/{task}/reject"), None),
         ("GET", format!("/v1/orgs/{org}/subscriptions"), None),
-        ("POST", format!("/v1/orgs/{org}/agent-tokens"), Some(json!({ "label": "x", "days": 1 }))),
-        ("POST", format!("/v1/orgs/{org}/aigameria-link"), Some(json!({ "external_tenant_id": "t-1" }))),
+        (
+            "POST",
+            format!("/v1/orgs/{org}/agent-tokens"),
+            Some(json!({ "label": "x", "days": 1 })),
+        ),
+        (
+            "POST",
+            format!("/v1/orgs/{org}/aigameria-link"),
+            Some(json!({ "external_tenant_id": "t-1" })),
+        ),
     ];
     for (method, uri, body) in cases {
         let (status, _) = app.call(method, &uri, Some(&bob), body).await;
@@ -41,7 +55,12 @@ async fn tenants_cannot_reach_each_others_resources() {
     // Bob's own organization is empty, and Alice's data does not appear in it.
     let bobs_org = app.create_org(&bob, "Globex").await;
     let (status, body) = app
-        .call("GET", &format!("/v1/orgs/{bobs_org}/tasks"), Some(&bob), None)
+        .call(
+            "GET",
+            &format!("/v1/orgs/{bobs_org}/tasks"),
+            Some(&bob),
+            None,
+        )
         .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body, json!([]));
@@ -56,7 +75,12 @@ async fn secrets_never_appear_in_api_responses() {
         .await;
 
     let (status, body) = app
-        .call("GET", &format!("/v1/orgs/{org}/credentials"), Some(&owner), None)
+        .call(
+            "GET",
+            &format!("/v1/orgs/{org}/credentials"),
+            Some(&owner),
+            None,
+        )
         .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body.as_array().map(Vec::len), Some(1));
@@ -89,7 +113,12 @@ async fn revoked_credentials_cannot_back_new_tasks() {
         "input": { "credential_id": credential, "model": "gpt-4o-mini", "prompt": "hi" }
     });
     let (status, _) = app
-        .call("POST", &format!("/v1/orgs/{org}/tasks"), Some(&owner), Some(task))
+        .call(
+            "POST",
+            &format!("/v1/orgs/{org}/tasks"),
+            Some(&owner),
+            Some(task),
+        )
         .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
@@ -100,7 +129,8 @@ async fn members_cannot_manage_credentials_tokens_or_subscriptions() {
     let owner = app.session_for("owner@acme.test").await;
     let member = app.session_for("member@acme.test").await;
     let org = app.create_org(&owner, "Acme").await;
-    app.add_member(&owner, &org, "member@acme.test", "member").await;
+    app.add_member(&owner, &org, "member@acme.test", "member")
+        .await;
 
     let (status, _) = app
         .call(
@@ -135,7 +165,9 @@ async fn members_cannot_manage_credentials_tokens_or_subscriptions() {
 async fn logout_revokes_the_session() {
     let app = TestApp::new().await;
     let token = app.session_for("owner@acme.test").await;
-    let (status, _) = app.call("POST", "/v1/auth/logout", Some(&token), None).await;
+    let (status, _) = app
+        .call("POST", "/v1/auth/logout", Some(&token), None)
+        .await;
     assert_eq!(status, StatusCode::NO_CONTENT);
     let (status, _) = app.call("GET", "/v1/orgs", Some(&token), None).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
@@ -183,7 +215,12 @@ async fn oversized_requests_are_refused() {
         }
     });
     let (status, _) = app
-        .call("POST", &format!("/v1/orgs/{org}/tasks"), Some(&owner), Some(padded))
+        .call(
+            "POST",
+            &format!("/v1/orgs/{org}/tasks"),
+            Some(&owner),
+            Some(padded),
+        )
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
@@ -192,10 +229,17 @@ async fn oversized_requests_are_refused() {
 async fn oauth_callback_rejects_unknown_or_missing_state() {
     let app = TestApp::new().await;
     let (status, _) = app
-        .call("GET", "/v1/oauth/callback?code=abc&state=forged", None, None)
+        .call(
+            "GET",
+            "/v1/oauth/callback?code=abc&state=forged",
+            None,
+            None,
+        )
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    let (status, _) = app.call("GET", "/v1/oauth/callback?code=abc", None, None).await;
+    let (status, _) = app
+        .call("GET", "/v1/oauth/callback?code=abc", None, None)
+        .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
 
@@ -209,7 +253,12 @@ async fn browser_runs_need_configuration_policy_and_approval() {
         "input": { "actions": [{ "type": "navigate", "url": "https://www.example.com/" }] }
     });
     let (status, _) = unconfigured
-        .call("POST", &format!("/v1/orgs/{org}/tasks"), Some(&owner), Some(browse.clone()))
+        .call(
+            "POST",
+            &format!("/v1/orgs/{org}/tasks"),
+            Some(&owner),
+            Some(browse.clone()),
+        )
         .await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
 
@@ -230,12 +279,22 @@ async fn browser_runs_need_configuration_policy_and_approval() {
             "input": { "actions": [{ "type": "navigate", "url": url }] }
         });
         let (status, _) = app
-            .call("POST", &format!("/v1/orgs/{org}/tasks"), Some(&owner), Some(task))
+            .call(
+                "POST",
+                &format!("/v1/orgs/{org}/tasks"),
+                Some(&owner),
+                Some(task),
+            )
             .await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{url}");
     }
     let (status, body) = app
-        .call("POST", &format!("/v1/orgs/{org}/tasks"), Some(&owner), Some(browse))
+        .call(
+            "POST",
+            &format!("/v1/orgs/{org}/tasks"),
+            Some(&owner),
+            Some(browse),
+        )
         .await;
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(body["status"], "waiting_approval");
@@ -274,12 +333,16 @@ async fn aigameria_events_are_signed_fresh_idempotent_and_tenant_mapped() {
     })
     .to_string();
     let ts = now();
-    let (status, first) = app.call_raw("POST", EVENTS, signed(ts, &event), event.clone()).await;
+    let (status, first) = app
+        .call_raw("POST", EVENTS, signed(ts, &event), event.clone())
+        .await;
     assert_eq!(status, StatusCode::ACCEPTED);
     assert_eq!(first["created"], true);
 
     // Redelivery of the same event returns the original task.
-    let (status, second) = app.call_raw("POST", EVENTS, signed(ts, &event), event.clone()).await;
+    let (status, second) = app
+        .call_raw("POST", EVENTS, signed(ts, &event), event.clone())
+        .await;
     assert_eq!(status, StatusCode::ACCEPTED);
     assert_eq!(second["created"], false);
     assert_eq!(first["id"], second["id"]);
@@ -313,7 +376,9 @@ async fn aigameria_events_are_signed_fresh_idempotent_and_tenant_mapped() {
 #[tokio::test]
 async fn key_rotation_reencrypts_credentials_under_the_new_key() {
     let url = common::temp_db_url();
-    let old = AppState::build(Config::for_tests(&url)).await.expect("old state");
+    let old = AppState::build(Config::for_tests(&url))
+        .await
+        .expect("old state");
     let user = identity::register(&old.pool, "rotate@acme.test", PASSWORD, "Rotate")
         .await
         .expect("register");
@@ -326,15 +391,25 @@ async fn key_rotation_reencrypts_credentials_under_the_new_key() {
         .await
         .expect("org")
         .id;
-    let credential = vault::store(&old, &org, &user, "openai", "key", "api_key", b"sk-rotate-me-0123")
-        .await
-        .expect("store");
+    let credential = vault::store(
+        &old,
+        &org,
+        &user,
+        "openai",
+        "key",
+        "api_key",
+        b"sk-rotate-me-0123",
+    )
+    .await
+    .expect("store");
 
     // The new process knows both keys and encrypts under "next".
     let mut rotated_config = Config::for_tests(&url);
     rotated_config.vault_keys = vec![("test".into(), [7u8; 32]), ("next".into(), [9u8; 32])];
     rotated_config.vault_active_key_id = "next".into();
-    let rotated = AppState::build(rotated_config).await.expect("rotated state");
+    let rotated = AppState::build(rotated_config)
+        .await
+        .expect("rotated state");
 
     assert_eq!(vault::rewrap_all(&rotated).await.expect("rewrap"), 1);
     assert_eq!(vault::rewrap_all(&rotated).await.expect("rewrap again"), 0);

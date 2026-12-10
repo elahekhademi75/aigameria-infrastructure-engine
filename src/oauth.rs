@@ -143,7 +143,9 @@ pub async fn callback(state: &AppState, code: &str, oauth_state: &str) -> ApiRes
     let (org_id, user_id, provider_id, verifier, expires_at) =
         row.ok_or_else(|| ApiError::BadRequest("invalid or already used state".into()))?;
     if expires_at <= now() {
-        return Err(ApiError::BadRequest("authorization has expired; start again".into()));
+        return Err(ApiError::BadRequest(
+            "authorization has expired; start again".into(),
+        ));
     }
 
     let role: Option<String> =
@@ -188,11 +190,22 @@ pub async fn callback(state: &AppState, code: &str, oauth_state: &str) -> ApiRes
         .await
         .map_err(|_| ApiError::Unavailable("token endpoint reply was not understood".into()))?;
     if token["access_token"].as_str().is_none() {
-        return Err(ApiError::Unavailable("token endpoint returned no access token".into()));
+        return Err(ApiError::Unavailable(
+            "token endpoint returned no access token".into(),
+        ));
     }
     let secret = serde_json::to_vec(&token).map_err(|e| ApiError::Internal(e.to_string()))?;
     let label = format!("{} OAuth", provider.id);
-    vault::store(state, &org_id, &user_id, &provider.id, &label, "oauth", &secret).await
+    vault::store(
+        state,
+        &org_id,
+        &user_id,
+        &provider.id,
+        &label,
+        "oauth",
+        &secret,
+    )
+    .await
 }
 
 #[cfg(test)]
@@ -202,6 +215,9 @@ mod tests {
     #[test]
     fn pkce_matches_rfc7636_appendix_b() {
         let verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
-        assert_eq!(code_challenge(verifier), "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+        assert_eq!(
+            code_challenge(verifier),
+            "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+        );
     }
 }

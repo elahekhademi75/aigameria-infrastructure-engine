@@ -74,10 +74,23 @@ impl TestApp {
             builder = builder.header(name, value);
         }
         let request = builder.body(Body::from(body)).expect("request");
-        let response = self.router.clone().oneshot(request).await.expect("response");
+        let response = self
+            .router
+            .clone()
+            .oneshot(request)
+            .await
+            .expect("response");
         let status = response.status();
-        let bytes = response.into_body().collect().await.expect("body").to_bytes();
-        (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+        let bytes = response
+            .into_body()
+            .collect()
+            .await
+            .expect("body")
+            .to_bytes();
+        (
+            status,
+            serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        )
     }
 
     /// Registers a user and logs in; returns the session token.
@@ -113,7 +126,12 @@ impl TestApp {
 
     pub async fn create_org(&self, token: &str, name: &str) -> String {
         let (status, body) = self
-            .call("POST", "/v1/orgs", Some(token), Some(json!({ "name": name })))
+            .call(
+                "POST",
+                "/v1/orgs",
+                Some(token),
+                Some(json!({ "name": name })),
+            )
             .await;
         assert_eq!(status, StatusCode::CREATED, "create org {name}");
         body["id"].as_str().expect("org id").to_string()
@@ -147,15 +165,28 @@ impl TestApp {
     /// Stores a key directly in the vault, as the REST path does after provider verification.
     pub async fn store_credential(&self, org: &str, email: &str, secret: &str) -> String {
         let user = self.user_id(email).await;
-        vault::store(&self.state, org, &user, "openai", "test key", "api_key", secret.as_bytes())
-            .await
-            .expect("store credential")
+        vault::store(
+            &self.state,
+            org,
+            &user,
+            "openai",
+            "test key",
+            "api_key",
+            secret.as_bytes(),
+        )
+        .await
+        .expect("store credential")
     }
 
     /// Queues a task and returns its id.
     pub async fn enqueue(&self, token: &str, org: &str, task: Value) -> String {
         let (status, body) = self
-            .call("POST", &format!("/v1/orgs/{org}/tasks"), Some(token), Some(task))
+            .call(
+                "POST",
+                &format!("/v1/orgs/{org}/tasks"),
+                Some(token),
+                Some(task),
+            )
             .await;
         assert!(
             status == StatusCode::CREATED || status == StatusCode::OK,

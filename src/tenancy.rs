@@ -64,7 +64,11 @@ impl Actor {
 }
 
 /// Non-members and wrong-tenant tokens both get NotFound, so organization IDs cannot be probed.
-pub async fn resolve_actor(pool: &SqlitePool, principal: &Principal, org_id: &str) -> ApiResult<Actor> {
+pub async fn resolve_actor(
+    pool: &SqlitePool,
+    principal: &Principal,
+    org_id: &str,
+) -> ApiResult<Actor> {
     if principal
         .token_org_id
         .as_deref()
@@ -122,7 +126,14 @@ pub async fn create_org(pool: &SqlitePool, creator: &Principal, name: &str) -> A
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
-    audit(pool, Some(id.as_str()), Some(creator.user_id.as_str()), "org.create", &id).await?;
+    audit(
+        pool,
+        Some(id.as_str()),
+        Some(creator.user_id.as_str()),
+        "org.create",
+        &id,
+    )
+    .await?;
     Ok(OrgView {
         id,
         name: name.to_string(),
@@ -146,7 +157,12 @@ pub async fn list_orgs(pool: &SqlitePool, principal: &Principal) -> ApiResult<Ve
 }
 
 /// Admins add members. Only owners grant or change the owner role.
-pub async fn add_member(pool: &SqlitePool, actor: &Actor, email: &str, role: &str) -> ApiResult<()> {
+pub async fn add_member(
+    pool: &SqlitePool,
+    actor: &Actor,
+    email: &str,
+    role: &str,
+) -> ApiResult<()> {
     if !actor.can_manage() {
         return Err(ApiError::Forbidden);
     }

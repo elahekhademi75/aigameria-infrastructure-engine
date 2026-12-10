@@ -54,7 +54,9 @@ fn base_url<'a>(config: &'a Config, provider: &str) -> Result<&'a str, ProviderE
     match provider {
         "openai" => Ok(&config.openai_base_url),
         "anthropic" => Ok(&config.anthropic_base_url),
-        other => Err(ProviderError::Unexpected(format!("unknown provider {other}"))),
+        other => Err(ProviderError::Unexpected(format!(
+            "unknown provider {other}"
+        ))),
     }
 }
 
@@ -76,7 +78,11 @@ fn auth_headers(provider: &str, secret: &[u8]) -> Result<HeaderMap, ProviderErro
                 HeaderValue::from_static(ANTHROPIC_VERSION),
             );
         }
-        other => return Err(ProviderError::Unexpected(format!("unknown provider {other}"))),
+        other => {
+            return Err(ProviderError::Unexpected(format!(
+                "unknown provider {other}"
+            )))
+        }
     }
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
     Ok(headers)
@@ -119,7 +125,11 @@ fn transport(error: reqwest::Error) -> ProviderError {
 }
 
 /// Checks a key by listing models. Returns the number of models the key can see.
-pub async fn verify(state: &AppState, provider: &str, secret: &[u8]) -> Result<usize, ProviderError> {
+pub async fn verify(
+    state: &AppState,
+    provider: &str,
+    secret: &[u8],
+) -> Result<usize, ProviderError> {
     let url = format!("{}/v1/models", base_url(&state.config, provider)?);
     let response = state
         .http
@@ -197,7 +207,10 @@ mod tests {
 
     #[test]
     fn status_classification() {
-        assert_eq!(classify(StatusCode::UNAUTHORIZED), Some(ProviderError::Rejected));
+        assert_eq!(
+            classify(StatusCode::UNAUTHORIZED),
+            Some(ProviderError::Rejected)
+        );
         assert!(matches!(
             classify(StatusCode::BAD_GATEWAY),
             Some(ProviderError::Unavailable(_))

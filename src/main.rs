@@ -7,7 +7,9 @@ const USAGE: &str =
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")))
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
         .init();
     let command = std::env::args().nth(1).unwrap_or_else(|| "serve".into());
     let result = match command.as_str() {
@@ -61,9 +63,7 @@ async fn rewrap() -> Result<(), String> {
 }
 
 async fn backup() -> Result<(), String> {
-    let path = std::env::args()
-        .nth(2)
-        .ok_or_else(|| USAGE.to_string())?;
+    let path = std::env::args().nth(2).ok_or_else(|| USAGE.to_string())?;
     let state = load().await?;
     db::backup(&state.pool, &path).await?;
     tracing::info!(%path, "backup written");

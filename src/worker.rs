@@ -8,8 +8,15 @@ use serde_json::{json, Value};
 use zeroize::Zeroizing;
 
 use crate::{
-    browser, db::new_id, email, error::ApiResult, providers::{self, ProviderError},
-    subscriptions, tasks::{self, Claimed, Outcome}, vault::{self, OpenedCredential}, AppState,
+    browser,
+    db::new_id,
+    email,
+    error::ApiResult,
+    providers::{self, ProviderError},
+    subscriptions,
+    tasks::{self, Claimed, Outcome},
+    vault::{self, OpenedCredential},
+    AppState,
 };
 
 const POLL_INTERVAL: Duration = Duration::from_secs(2);
@@ -52,7 +59,9 @@ async fn execute(state: &AppState, task: &Claimed) -> Outcome {
             "provider account creation must be completed by a person; the request is recorded"
                 .into(),
         ),
-        "subscription.change" => subscriptions::execute_change(&state.pool, &task.org_id, &input).await,
+        "subscription.change" => {
+            subscriptions::execute_change(&state.pool, &task.org_id, &input).await
+        }
         _ => Outcome::Failed("unknown task kind".into()),
     }
 }
@@ -63,9 +72,11 @@ async fn ai_complete(state: &AppState, org_id: &str, input: &Value) -> Outcome {
     };
     let model = input["model"].as_str().unwrap_or_default();
     let prompt = input["prompt"].as_str().unwrap_or_default();
-    let max_tokens = input["max_tokens"].as_u64().map_or(DEFAULT_MAX_TOKENS, |requested| {
-        requested.min(u64::from(providers::MAX_OUTPUT_TOKENS)) as u32
-    });
+    let max_tokens = input["max_tokens"]
+        .as_u64()
+        .map_or(DEFAULT_MAX_TOKENS, |requested| {
+            requested.min(u64::from(providers::MAX_OUTPUT_TOKENS)) as u32
+        });
 
     let opened = match vault::open_secret(state, org_id, credential_id).await {
         Ok(Some(opened)) => opened,

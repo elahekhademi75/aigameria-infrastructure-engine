@@ -44,7 +44,13 @@ pub fn sign(secret: &[u8], timestamp: i64, body: &[u8]) -> String {
 }
 
 /// Verifies timestamp freshness and the signature (constant-time comparison).
-pub fn verify(secret: &[u8], timestamp_header: &str, signature_header: &str, body: &[u8], now: i64) -> bool {
+pub fn verify(
+    secret: &[u8],
+    timestamp_header: &str,
+    signature_header: &str,
+    body: &[u8],
+    now: i64,
+) -> bool {
     let Ok(timestamp) = timestamp_header.parse::<i64>() else {
         return false;
     };
@@ -86,7 +92,9 @@ pub async fn ingest(
     let event: EventIn = serde_json::from_slice(body)
         .map_err(|_| ApiError::BadRequest("event body is not valid".into()))?;
     if event.event_id.is_empty() || event.event_id.chars().count() > 100 {
-        return Err(ApiError::BadRequest("event_id must be 1-100 characters".into()));
+        return Err(ApiError::BadRequest(
+            "event_id must be 1-100 characters".into(),
+        ));
     }
     let link: Option<(String, String)> = sqlx::query_as(
         "SELECT org_id, linked_by FROM aigameria_links WHERE external_tenant_id = ?",
@@ -161,25 +169,49 @@ mod tests {
     fn signature_round_trip() {
         let body = br#"{"event_id":"e1"}"#;
         let signature = sign(SECRET, 1_700_000_000, body);
-        assert!(verify(SECRET, "1700000000", &signature, body, 1_700_000_100));
+        assert!(verify(
+            SECRET,
+            "1700000000",
+            &signature,
+            body,
+            1_700_000_100
+        ));
     }
 
     #[test]
     fn tampered_body_fails() {
         let signature = sign(SECRET, 1_700_000_000, b"original");
-        assert!(!verify(SECRET, "1700000000", &signature, b"changed", 1_700_000_000));
+        assert!(!verify(
+            SECRET,
+            "1700000000",
+            &signature,
+            b"changed",
+            1_700_000_000
+        ));
     }
 
     #[test]
     fn wrong_secret_fails() {
         let signature = sign(b"another-secret-of-sufficient-length", 1_700_000_000, b"x");
-        assert!(!verify(SECRET, "1700000000", &signature, b"x", 1_700_000_000));
+        assert!(!verify(
+            SECRET,
+            "1700000000",
+            &signature,
+            b"x",
+            1_700_000_000
+        ));
     }
 
     #[test]
     fn stale_timestamp_fails() {
         let signature = sign(SECRET, 1_700_000_000, b"x");
-        assert!(!verify(SECRET, "1700000000", &signature, b"x", 1_700_000_000 + MAX_SKEW_SECS + 1));
+        assert!(!verify(
+            SECRET,
+            "1700000000",
+            &signature,
+            b"x",
+            1_700_000_000 + MAX_SKEW_SECS + 1
+        ));
     }
 
     #[test]

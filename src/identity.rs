@@ -186,7 +186,14 @@ pub async fn register(
         }
         Err(other) => return Err(other.into()),
     }
-    audit(pool, None, Some(user_id.as_str()), "user.register", &user_id).await?;
+    audit(
+        pool,
+        None,
+        Some(user_id.as_str()),
+        "user.register",
+        &user_id,
+    )
+    .await?;
     Ok(user_id)
 }
 
@@ -204,7 +211,14 @@ pub async fn login(pool: &SqlitePool, email: &str, password: &str) -> ApiResult<
     if !verify_password(password, &hash) {
         return Err(ApiError::Unauthorized);
     }
-    audit(pool, None, Some(user_id.as_str()), "session.login", &user_id).await?;
+    audit(
+        pool,
+        None,
+        Some(user_id.as_str()),
+        "session.login",
+        &user_id,
+    )
+    .await?;
     create_session(pool, &user_id, "human", None, "", HUMAN_SESSION_SECS).await
 }
 
@@ -215,7 +229,14 @@ pub async fn logout(pool: &SqlitePool, headers: &HeaderMap) -> ApiResult<()> {
         .bind(token_digest(token))
         .execute(pool)
         .await?;
-    audit(pool, None, Some(principal.user_id.as_str()), "session.logout", &principal.user_id).await?;
+    audit(
+        pool,
+        None,
+        Some(principal.user_id.as_str()),
+        "session.logout",
+        &principal.user_id,
+    )
+    .await?;
     Ok(())
 }
 
@@ -229,15 +250,32 @@ pub async fn issue_agent_token(
 ) -> ApiResult<(String, i64)> {
     let label = label.trim();
     if label.is_empty() || label.chars().count() > 100 {
-        return Err(ApiError::BadRequest("label must be 1-100 characters".into()));
+        return Err(ApiError::BadRequest(
+            "label must be 1-100 characters".into(),
+        ));
     }
     if !(1..=AGENT_TOKEN_MAX_DAYS).contains(&days) {
         return Err(ApiError::BadRequest(format!(
             "days must be 1-{AGENT_TOKEN_MAX_DAYS}"
         )));
     }
-    let issued = create_session(pool, creator_user_id, "agent", Some(org_id), label, days * 86_400).await?;
-    audit(pool, Some(org_id), Some(creator_user_id), "agent_token.issue", label).await?;
+    let issued = create_session(
+        pool,
+        creator_user_id,
+        "agent",
+        Some(org_id),
+        label,
+        days * 86_400,
+    )
+    .await?;
+    audit(
+        pool,
+        Some(org_id),
+        Some(creator_user_id),
+        "agent_token.issue",
+        label,
+    )
+    .await?;
     Ok(issued)
 }
 
@@ -294,7 +332,10 @@ mod tests {
 
     #[test]
     fn email_validation() {
-        assert_eq!(normalize_email(" User@Example.COM ").expect("valid"), "user@example.com");
+        assert_eq!(
+            normalize_email(" User@Example.COM ").expect("valid"),
+            "user@example.com"
+        );
         assert!(normalize_email("no-at-sign").is_err());
         assert!(normalize_email("a@b@c.com").is_err());
         assert!(normalize_email("a@nodot").is_err());

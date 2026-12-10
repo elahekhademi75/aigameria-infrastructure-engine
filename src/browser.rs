@@ -28,8 +28,8 @@ pub fn host_allowed(host: &str, allowed: &[String]) -> bool {
 
 /// Accepts https URLs without credentials whose host is allow-listed.
 pub fn check_url(raw: &str, allowed: &[String]) -> ApiResult<()> {
-    let url = Url::parse(raw)
-        .map_err(|_| ApiError::BadRequest("action url is not valid".into()))?;
+    let url =
+        Url::parse(raw).map_err(|_| ApiError::BadRequest("action url is not valid".into()))?;
     if url.scheme() != "https" || !url.username().is_empty() || url.password().is_some() {
         return Err(ApiError::BadRequest(
             "action url must be https without credentials".into(),
@@ -64,7 +64,10 @@ pub fn validate_request(input: &Value, config: &Config) -> ApiResult<()> {
     for action in actions {
         match action.get("type").and_then(Value::as_str) {
             Some("navigate") => {
-                let url = action.get("url").and_then(Value::as_str).unwrap_or_default();
+                let url = action
+                    .get("url")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default();
                 check_url(url, &config.browser_allowed_domains)?;
             }
             Some("read_text") => {

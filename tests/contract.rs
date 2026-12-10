@@ -34,14 +34,24 @@ async fn openapi_lists_exactly_the_served_operations() {
                 .replace("{task_id}", NIL_ID)
                 .replace("{credential_id}", NIL_ID)
                 .replace("{provider}", "openai");
-            let (status, _) = app.call(&method.to_uppercase(), &concrete, None, None).await;
-            assert_ne!(status, StatusCode::NOT_FOUND, "{method} {path} is not routed");
+            let (status, _) = app
+                .call(&method.to_uppercase(), &concrete, None, None)
+                .await;
+            assert_ne!(
+                status,
+                StatusCode::NOT_FOUND,
+                "{method} {path} is not routed"
+            );
             assert_ne!(
                 status,
                 StatusCode::METHOD_NOT_ALLOWED,
                 "{method} {path} is not served with this method"
             );
-            assert_ne!(status, StatusCode::INTERNAL_SERVER_ERROR, "{method} {path} failed");
+            assert_ne!(
+                status,
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "{method} {path} failed"
+            );
             if !PUBLIC.contains(&(method.as_str(), path.as_str())) {
                 assert_eq!(
                     status,

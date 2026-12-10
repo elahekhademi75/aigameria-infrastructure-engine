@@ -67,7 +67,14 @@ pub async fn create(
     .bind(at)
     .execute(pool)
     .await?;
-    audit(pool, Some(org_id), Some(created_by), "subscription.create", &id).await?;
+    audit(
+        pool,
+        Some(org_id),
+        Some(created_by),
+        "subscription.create",
+        &id,
+    )
+    .await?;
     Ok(id)
 }
 

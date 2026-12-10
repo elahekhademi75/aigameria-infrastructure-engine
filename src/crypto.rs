@@ -64,7 +64,12 @@ impl Vault {
         Ok((blob, self.active.clone()))
     }
 
-    pub fn open(&self, key_id: &str, blob: &[u8], aad: &[u8]) -> Result<Zeroizing<Vec<u8>>, String> {
+    pub fn open(
+        &self,
+        key_id: &str,
+        blob: &[u8],
+        aad: &[u8],
+    ) -> Result<Zeroizing<Vec<u8>>, String> {
         if blob.len() <= NONCE_LEN {
             return Err("ciphertext is too short".into());
         }
@@ -106,7 +111,10 @@ mod tests {
         let aad = credential_aad("org", "cred", "openai");
         let (blob, key_id) = v.seal(b"sk-test", &aad).expect("seal");
         assert_eq!(key_id, "k2");
-        assert_eq!(v.open(&key_id, &blob, &aad).expect("open").as_slice(), b"sk-test");
+        assert_eq!(
+            v.open(&key_id, &blob, &aad).expect("open").as_slice(),
+            b"sk-test"
+        );
     }
 
     #[test]
@@ -136,7 +144,10 @@ mod tests {
         let aad = credential_aad("org", "c", "anthropic");
         let (blob, key_id) = old.seal(b"value", &aad).expect("seal");
         let rotated = vault("k2");
-        assert_eq!(rotated.open(&key_id, &blob, &aad).expect("open").as_slice(), b"value");
+        assert_eq!(
+            rotated.open(&key_id, &blob, &aad).expect("open").as_slice(),
+            b"value"
+        );
     }
 
     #[test]

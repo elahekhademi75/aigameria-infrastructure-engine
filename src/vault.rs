@@ -26,7 +26,9 @@ pub struct CredentialView {
 pub fn validate_label(label: &str) -> ApiResult<String> {
     let label = label.trim();
     if label.is_empty() || label.chars().count() > 100 {
-        return Err(ApiError::BadRequest("label must be 1-100 characters".into()));
+        return Err(ApiError::BadRequest(
+            "label must be 1-100 characters".into(),
+        ));
     }
     Ok(label.to_string())
 }
@@ -81,7 +83,14 @@ pub async fn store(
     .bind(now())
     .execute(&state.pool)
     .await?;
-    audit(&state.pool, Some(org_id), Some(created_by), "credential.create", &id).await?;
+    audit(
+        &state.pool,
+        Some(org_id),
+        Some(created_by),
+        "credential.create",
+        &id,
+    )
+    .await?;
     Ok(id)
 }
 
@@ -96,7 +105,12 @@ pub async fn list(pool: &SqlitePool, org_id: &str) -> ApiResult<Vec<CredentialVi
     Ok(rows)
 }
 
-pub async fn revoke(pool: &SqlitePool, org_id: &str, actor_user_id: &str, credential_id: &str) -> ApiResult<()> {
+pub async fn revoke(
+    pool: &SqlitePool,
+    org_id: &str,
+    actor_user_id: &str,
+    credential_id: &str,
+) -> ApiResult<()> {
     let result = sqlx::query(
         "UPDATE credentials SET revoked_at = ? WHERE id = ? AND org_id = ? AND revoked_at IS NULL",
     )
@@ -108,7 +122,14 @@ pub async fn revoke(pool: &SqlitePool, org_id: &str, actor_user_id: &str, creden
     if result.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
-    audit(pool, Some(org_id), Some(actor_user_id), "credential.revoke", credential_id).await?;
+    audit(
+        pool,
+        Some(org_id),
+        Some(actor_user_id),
+        "credential.revoke",
+        credential_id,
+    )
+    .await?;
     Ok(())
 }
 

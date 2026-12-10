@@ -23,7 +23,13 @@ async fn rpc(app: &TestApp, token: &str, method: &str, params: Value) -> Value {
 
 /// Calls a tool and returns (isError, parsed text content).
 async fn tool(app: &TestApp, token: &str, name: &str, arguments: Value) -> (bool, Value) {
-    let reply = rpc(app, token, "tools/call", json!({ "name": name, "arguments": arguments })).await;
+    let reply = rpc(
+        app,
+        token,
+        "tools/call",
+        json!({ "name": name, "arguments": arguments }),
+    )
+    .await;
     let result = &reply["result"];
     let is_error = result["isError"].as_bool().expect("isError flag");
     let text = result["content"][0]["text"].as_str().expect("text content");
@@ -37,7 +43,9 @@ async fn mcp_requires_an_agent_token() {
     let human = app.session_for("owner@acme.test").await;
     let ping = json!({ "jsonrpc": "2.0", "id": 1, "method": "ping" });
 
-    let (status, _) = app.call("POST", "/mcp", Some(&human), Some(ping.clone())).await;
+    let (status, _) = app
+        .call("POST", "/mcp", Some(&human), Some(ping.clone()))
+        .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     let (status, _) = app.call("POST", "/mcp", None, Some(ping)).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
@@ -130,11 +138,16 @@ async fn mcp_only_sees_its_own_organization() {
     let org_a = app.create_org(&owner, "Alpha").await;
     let org_b = app.create_org(&owner, "Beta").await;
     let agent = app.agent_token(&owner, &org_a).await;
-    let other_task = app.enqueue(&owner, &org_b, mail_task("ops@example.com")).await;
+    let other_task = app
+        .enqueue(&owner, &org_b, mail_task("ops@example.com"))
+        .await;
 
     let (err, listed) = tool(&app, &agent, "list_tasks", json!({})).await;
     assert!(!err);
     assert_eq!(listed.as_array().map(Vec::len), Some(0));
     let (err, _) = tool(&app, &agent, "get_task", json!({ "task_id": &other_task })).await;
-    assert!(err, "another organization's task must not be visible through MCP");
+    assert!(
+        err,
+        "another organization's task must not be visible through MCP"
+    );
 }

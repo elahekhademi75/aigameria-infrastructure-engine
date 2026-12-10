@@ -14,9 +14,9 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::{
-    aigameria, identity,
+    aigameria,
     error::{ApiError, ApiResult},
-    mcp, oauth,
+    identity, mcp, oauth,
     providers::{self, ProviderError},
     subscriptions, tasks, tenancy,
     tenancy::Actor,
@@ -46,7 +46,10 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/oauth/callback", get(oauth_callback))
         .route("/v1/orgs/:org_id/tasks", get(list_tasks).post(enqueue_task))
         .route("/v1/orgs/:org_id/tasks/:task_id", get(get_task))
-        .route("/v1/orgs/:org_id/tasks/:task_id/approve", post(approve_task))
+        .route(
+            "/v1/orgs/:org_id/tasks/:task_id/approve",
+            post(approve_task),
+        )
         .route("/v1/orgs/:org_id/tasks/:task_id/reject", post(reject_task))
         .route("/v1/orgs/:org_id/agent-tokens", post(issue_agent_token))
         .route(
@@ -222,7 +225,9 @@ async fn create_credential(
     let provider = providers::find(&input.provider)
         .ok_or_else(|| ApiError::BadRequest("unknown provider".into()))?;
     if !provider.auth_types.contains(&"api_key") {
-        return Err(ApiError::BadRequest("provider does not accept API keys".into()));
+        return Err(ApiError::BadRequest(
+            "provider does not accept API keys".into(),
+        ));
     }
     let label = vault::validate_label(&input.label)?;
     let key = vault::validate_secret(&input.api_key)?;
